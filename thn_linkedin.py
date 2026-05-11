@@ -3,25 +3,25 @@ The Hacker News → LinkedIn Post Generator (via Ollama)
 =======================================================
 Faz scraping de https://thehackernews.com/ e usa um modelo local
 via Ollama para gerar posts prontos para o LinkedIn.
-
+ 
 DEPENDÊNCIAS:
     pip install playwright requests
     python -m playwright install chromium
-
+ 
 OLLAMA (já instalado):
     Certifique-se que o Ollama está rodando:  ollama serve
     Baixe um modelo se ainda não tiver:       ollama pull llama3
-
+ 
 USO:
     python thn_linkedin.py
-
+ 
 CONFIGURAÇÕES (edite a seção abaixo ou use variáveis de ambiente):
     THN_MAX_ARTICLES  → quantas notícias buscar (padrão: 5)
     THN_TONE          → educativo | analitico | debate (padrão: educativo)
     OLLAMA_MODEL      → modelo a usar (padrão: llama3)
     OLLAMA_URL        → URL do Ollama (padrão: http://localhost:11434)
 """
-
+ 
 import os
 import csv
 import sys
@@ -31,16 +31,16 @@ import json
 import requests
 from datetime import datetime
 from pathlib import Path
-
+ 
 # ──────────────────────────────────────────────
 # CONFIGURAÇÃO — edite aqui se preferir
 # ──────────────────────────────────────────────
 MAX_ARTICLES  = int(os.getenv("THN_MAX_ARTICLES", "5"))
 TONE          = os.getenv("THN_TONE", "educativo")      # educativo | analitico | debate
-OLLAMA_MODEL  = os.getenv("OLLAMA_MODEL", "llama3")     # ex: llama3, mistral, gemma3
+OLLAMA_MODEL  = os.getenv("OLLAMA_MODEL", "llama3:8b")     # ex: llama3, mistral, gemma3
 OLLAMA_URL    = os.getenv("OLLAMA_URL", "http://localhost:11434")
 OUTPUT_DIR    = Path("thn_posts_" + datetime.now().strftime("%Y%m%d_%H%M%S"))
-
+ 
 TONE_PROMPTS = {
     "educativo": (
         "Tom educativo e acessível. Explique o tema de forma simples, como se fosse para alguém "
@@ -58,11 +58,11 @@ TONE_PROMPTS = {
         "Seja direto e opinativo."
     ),
 }
-
+ 
 # ──────────────────────────────────────────────
 # VERIFICAR OLLAMA
 # ──────────────────────────────────────────────
-
+ 
 def check_ollama() -> bool:
     """Verifica se o Ollama está rodando e se o modelo existe."""
     try:
@@ -84,20 +84,20 @@ def check_ollama() -> bool:
         print("   Inicie com: ollama serve")
         print("   (deixe o terminal aberto e rode este script em outro)")
         return False
-
-
+ 
+ 
 # ──────────────────────────────────────────────
 # SCRAPING
 # ──────────────────────────────────────────────
-
+ 
 def scrape_thn(max_articles: int) -> list[dict]:
     """Faz scraping do The Hacker News e retorna lista de artigos."""
     from playwright.sync_api import sync_playwright, TimeoutError as PWTimeout
-
+ 
     print(f"\n🔍 Abrindo The Hacker News (buscando {max_articles} artigos)...")
-
+ 
     articles = []
-
+ 
     with sync_playwright() as p:
         browser = p.chromium.launch(headless=True)
         context = browser.new_context(
@@ -109,11 +109,11 @@ def scrape_thn(max_articles: int) -> list[dict]:
             viewport={"width": 1280, "height": 900},
         )
         page = context.new_page()
-
+ 
         try:
             page.goto("https://thehackernews.com/", timeout=30_000, wait_until="domcontentloaded")
             page.wait_for_timeout(2500)
-
+ 
             # Tenta múltiplos seletores (o site pode mudar o layout)
             CARD_SELECTORS = [
                 ".body-post.clear",
@@ -126,16 +126,16 @@ def scrape_thn(max_articles: int) -> list[dict]:
                 if page.query_selector(sel):
                     card_sel = sel
                     break
-
+ 
             if not card_sel:
                 print("❌ Não foi possível encontrar os cards de notícias.")
                 print("   O layout do site pode ter mudado. Verifique os seletores.")
                 browser.close()
                 return []
-
+ 
             cards = page.query_selector_all(card_sel)[:max_articles]
             print(f"✅ {len(cards)} artigos encontrados\n")
-
+ 
             for i, card in enumerate(cards, 1):
                 try:
                     title_el = (
@@ -145,35 +145,35 @@ def scrape_thn(max_articles: int) -> list[dict]:
                         card.query_selector(".title")
                     )
                     title = title_el.inner_text().strip() if title_el else ""
-
+ 
                     desc_el = (
                         card.query_selector(".home-desc") or
                         card.query_selector(".preview-description") or
                         card.query_selector("p")
                     )
                     description = desc_el.inner_text().strip() if desc_el else ""
-
+ 
                     link_el = (
                         card.query_selector("a.story-link") or
                         card.query_selector("a[href*='thehackernews']") or
                         card.query_selector("a")
                     )
                     link = link_el.get_attribute("href") if link_el else ""
-
+ 
                     tag_el = (
                         card.query_selector(".h-label") or
                         card.query_selector(".label") or
                         card.query_selector(".category")
                     )
                     tag = tag_el.inner_text().strip() if tag_el else ""
-
+ 
                     date_el = (
                         card.query_selector("span[itemprop='datePublished']") or
                         card.query_selector(".item-label span") or
                         card.query_selector("time")
                     )
                     date_str = date_el.inner_text().strip() if date_el else ""
-
+ 
                     if title:
                         articles.append({
                             "index":       i,
@@ -184,40 +184,43 @@ def scrape_thn(max_articles: int) -> list[dict]:
                             "date":        date_str,
                         })
                         print(f"  [{i}] {title[:80]}{'...' if len(title) > 80 else ''}")
-
+ 
                 except Exception as e:
                     print(f"  ⚠️  Erro ao extrair artigo {i}: {e}")
                     continue
-
+ 
         except PWTimeout:
             print("❌ Timeout ao carregar o site. Verifique sua conexão.")
         except Exception as e:
             print(f"❌ Erro no scraping: {e}")
         finally:
             browser.close()
-
+ 
     return articles
-
-
+ 
+ 
 # ──────────────────────────────────────────────
 # GERAÇÃO DE POST VIA OLLAMA
 # ──────────────────────────────────────────────
-
+ 
 def generate_post(article: dict, tone: str) -> str:
-    """Envia o artigo para o Ollama e retorna o post gerado."""
-
+    """Envia o artigo para o Ollama e retorna o post gerado.
+    
+    Tenta /api/chat primeiro (Ollama >= 0.2), com fallback para /api/generate.
+    """
+ 
     tone_instruction = TONE_PROMPTS.get(tone, TONE_PROMPTS["educativo"])
-
+ 
     prompt = f"""Você é um especialista em tecnologia e segurança digital que escreve posts para LinkedIn em português brasileiro.
-
+ 
 Notícia do The Hacker News:
 Título: {article['title']}
 {f"Categoria: {article['tag']}" if article['tag'] else ""}
 {f"Resumo: {article['description']}" if article['description'] else ""}
 {f"Link original: {article['link']}" if article['link'] else ""}
-
+ 
 {tone_instruction}
-
+ 
 Regras obrigatórias do post:
 - Escrito em português brasileiro, primeira pessoa
 - Entre 180 e 300 palavras
@@ -228,37 +231,53 @@ Regras obrigatórias do post:
 - Texto puro com quebras de linha naturais, SEM markdown, SEM asteriscos, SEM bullets
 - Termine com uma pergunta ou call-to-action que convide a audiência a interagir
 - Se for sobre vulnerabilidade ou ataque, contextualize o impacto para empresas/usuários comuns
-
+ 
 Retorne SOMENTE o texto do post, sem explicações, sem aspas, sem introdução."""
-
-    payload = {
-        "model":  OLLAMA_MODEL,
-        "prompt": prompt,
-        "stream": False,
-        "options": {
-            "temperature": 0.75,
-            "top_p": 0.9,
-            "num_predict": 600,
-        },
+ 
+    options = {"temperature": 0.75, "top_p": 0.9, "num_predict": 600}
+ 
+    # ── Tenta /api/chat (Ollama moderno) ──────────────────────────────
+    try:
+        payload_chat = {
+            "model":    OLLAMA_MODEL,
+            "messages": [{"role": "user", "content": prompt}],
+            "stream":   False,
+            "options":  options,
+        }
+        res = requests.post(
+            f"{OLLAMA_URL}/api/chat",
+            json=payload_chat,
+            timeout=120,
+        )
+        if res.status_code == 200:
+            return res.json()["message"]["content"].strip()
+    except Exception:
+        pass  # cai no fallback abaixo
+ 
+    # ── Fallback: /api/generate (Ollama antigo) ───────────────────────
+    payload_gen = {
+        "model":   OLLAMA_MODEL,
+        "prompt":  prompt,
+        "stream":  False,
+        "options": options,
     }
-
     res = requests.post(
         f"{OLLAMA_URL}/api/generate",
-        json=payload,
+        json=payload_gen,
         timeout=120,
     )
     res.raise_for_status()
     return res.json().get("response", "").strip()
-
-
+ 
+ 
 # ──────────────────────────────────────────────
 # SALVAR RESULTADOS
 # ──────────────────────────────────────────────
-
+ 
 def save_results(results: list[dict]):
     """Salva posts em .txt individuais e um CSV consolidado."""
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
-
+ 
     # CSV consolidado
     csv_path = OUTPUT_DIR / "posts_linkedin.csv"
     with open(csv_path, "w", newline="", encoding="utf-8-sig") as f:
@@ -278,7 +297,7 @@ def save_results(results: list[dict]):
                 "chars":         len(r.get("post", "")),
             })
     print(f"\n💾 CSV salvo: {csv_path}")
-
+ 
     # .txt individuais
     for r in results:
         if not r.get("post"):
@@ -295,38 +314,38 @@ def save_results(results: list[dict]):
             f.write(r["post"])
             f.write("\n")
         print(f"  📄 {txt_path.name}")
-
-
+ 
+ 
 # ──────────────────────────────────────────────
 # MAIN
 # ──────────────────────────────────────────────
-
+ 
 def main():
     print("=" * 60)
     print("  The Hacker News → LinkedIn Post Generator")
     print("  (via Ollama — 100% local, sem API key)")
     print("=" * 60)
-
+ 
     if TONE not in TONE_PROMPTS:
         print(f"\n❌ Tom inválido: '{TONE}'. Use: educativo | analitico | debate")
         sys.exit(1)
-
+ 
     print(f"\n📋 Configuração:")
     print(f"   Artigos : {MAX_ARTICLES}")
     print(f"   Tom     : {TONE}")
     print(f"   Modelo  : {OLLAMA_MODEL}")
     print(f"   Saída   : {OUTPUT_DIR}\\")
-
+ 
     # 1. Verificar Ollama
     if not check_ollama():
         sys.exit(1)
-
+ 
     # 2. Scraping
     articles = scrape_thn(MAX_ARTICLES)
     if not articles:
         print("\n❌ Nenhum artigo coletado. Encerrando.")
         sys.exit(1)
-
+ 
     # 3. Gerar posts
     print(f"\n✍️  Gerando {len(articles)} posts com {OLLAMA_MODEL}...\n")
     results = []
@@ -341,17 +360,17 @@ def main():
             print(f"  ❌ Erro ao gerar post: {e}\n")
             article["post"] = ""
         results.append(article)
-
+ 
     # 4. Salvar
     print("💾 Salvando resultados...")
     save_results(results)
-
+ 
     ok = sum(1 for r in results if r.get("post"))
     print(f"\n{'=' * 60}")
     print(f"  ✅ Concluído! {ok}/{len(results)} posts gerados")
     print(f"  📁 Pasta: {OUTPUT_DIR.resolve()}")
     print(f"{'=' * 60}\n")
-
-
+ 
+ 
 if __name__ == "__main__":
     main()
