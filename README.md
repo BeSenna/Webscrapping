@@ -19,10 +19,15 @@ pip install --upgrade pip setuptools wheel (opcional)
 
 pip install -r requirements.txt
 
+pip install playwright requests
+
+python -m playwright install chromium
 
 # Install Ollama
 
-ollama run llama3:8b
+irm https://ollama.com/install.ps1 | iex
+
+Ollama run llama3:8b
 
 
 # Instalar o playwright

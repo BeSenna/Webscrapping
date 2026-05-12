@@ -209,7 +209,7 @@ def generate_post(article: dict, tone: str) -> str:
     Tenta /api/chat primeiro (Ollama >= 0.2), com fallback para /api/generate.
     """
  
-    tone_instruction = TONE_PROMPTS.get(tone, TONE_PROMPTS["educativo"])
+    tone_instruction = TONE_PROMPTS.get(tone, TONE_PROMPTS["analitico"])
  
     prompt = f"""Você é um especialista em tecnologia e segurança digital que escreve posts para LinkedIn em português brasileiro.
  
@@ -222,19 +222,49 @@ Título: {article['title']}
 {tone_instruction}
  
 Regras obrigatórias do post:
-- Escrito em português brasileiro, primeira pessoa
-- Entre 180 e 300 palavras
-- Comece com uma frase de impacto forte (NÃO comece com "Hoje", "Vi que", "Acabei de ler" ou "Recentemente")
-- Use emojis com moderação (máximo 5 no total)
-- Adicione de 4 a 6 hashtags relevantes ao final
-- Não mencione "The Hacker News" ou "THN" explicitamente
-- Texto puro com quebras de linha naturais, SEM markdown, SEM asteriscos, SEM bullets
-- Termine com uma pergunta ou call-to-action que convide a audiência a interagir
-- Se for sobre vulnerabilidade ou ataque, contextualize o impacto para empresas/usuários comuns
+
+### 1. ESTILO (MAIOR PRIORIDADE - HARD RULE)
+- Escrito como um threat intelligence brief adaptado para LinkedIn
+- Tom técnico, neutro e objetivo (analista de segurança senior / DevSecOps)
+- Linguagem direta, factual e impessoal
+- Iniciar imediatamente com o contexto técnico do incidente (SEM introdução, SEM frases de abertura, SEM contextualização genérica)
+- Proibido qualquer forma de linguagem educativa, explicativa ou narrativa
+
+### 2. PROIBIÇÕES ABSOLUTAS
+- Proibido primeira pessoa
+- Proibido opinião pessoal implícita ou explícita
+- Proibido dramatização ou sensacionalismo
+- Proibido storytelling, analogias ou metáforas
+- Proibido linguagem educativa (ex: "é importante lembrar", "vamos falar sobre", "reforça a importância", "destaca a necessidade")
+- Proibido frases genéricas de segurança ("boas práticas", "fundamental", "muito importante")
+
+### 3. PRECISÃO TÉCNICA
+- Utilizar terminologia DevSecOps precisa (CI/CD, pipeline, supply chain, credenciais, exfiltração)
+- Não exagerar impacto ou criar consequências não descritas no contexto
+- Não inferir informações não presentes na fonte
+
+### 4. ESTRUTURA OBRIGATÓRIA
+- Contexto técnico do incidente
+- Impacto técnico em ambientes DevOps / CI/CD
+- Recomendações acionáveis e específicas
+
+### 5. FORMATO
+- Português brasileiro
+- 180 a 300 palavras
+- Máximo 3 emojis (somente no meio ou final, nunca na abertura)
+- 4 a 6 hashtags relevantes
+- Texto contínuo com quebras de linha naturais
+- SEM markdown, SEM listas em bullet format, SEM negrito
+
+### 6. ENGAGEMENT FINAL
+- Terminar com uma pergunta técnica ou provocação sobre segurança em DevSecOps
+
+### 7. RESTRIÇÃO DE ABERTURA (CRÍTICA)
+- A primeira frase deve conter diretamente o evento técnico (sem qualquer introdução ou frase contextual inicial)
  
 Retorne SOMENTE o texto do post, sem explicações, sem aspas, sem introdução."""
  
-    options = {"temperature": 0.75, "top_p": 0.9, "num_predict": 600}
+    options = {"temperature": 0.35, "top_p": 0.8, "num_predict": 600}
  
     # ── Tenta /api/chat (Ollama moderno) ──────────────────────────────
     try:
