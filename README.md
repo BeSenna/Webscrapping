@@ -16,7 +16,13 @@ meu_ambiente_virtual\Scripts\activate
 # Install dependencias
 
 pip install --upgrade pip setuptools wheel (opcional)
+
 pip install -r requirements.txt
+
+
+# Install Ollama
+
+ollama run llama3:8b
 
 
 # Instalar o playwright
