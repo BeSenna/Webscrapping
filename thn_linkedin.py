@@ -16,7 +16,7 @@ USO:
     python thn_linkedin.py
  
 CONFIGURAÇÕES (edite a seção abaixo ou use variáveis de ambiente):
-    THN_MAX_ARTICLES  → quantas notícias buscar (padrão: 5)
+    THN_MAX_ARTICLES  → quantas notícias buscar (padrão: 10)
     THN_TONE          → educativo | analitico | debate (padrão: educativo)
     OLLAMA_MODEL      → modelo a usar (padrão: llama3)
     OLLAMA_URL        → URL do Ollama (padrão: http://localhost:11434)
@@ -35,7 +35,7 @@ from pathlib import Path
 # ──────────────────────────────────────────────
 # CONFIGURAÇÃO — edite aqui se preferir
 # ──────────────────────────────────────────────
-MAX_ARTICLES  = int(os.getenv("THN_MAX_ARTICLES", "5"))
+MAX_ARTICLES  = int(os.getenv("THN_MAX_ARTICLES", "10"))
 TONE          = os.getenv("THN_TONE", "educativo")      # educativo | analitico | debate
 OLLAMA_MODEL  = os.getenv("OLLAMA_MODEL", "llama3:8b")     # ex: llama3, mistral, gemma3
 OLLAMA_URL    = os.getenv("OLLAMA_URL", "http://localhost:11434")
@@ -252,7 +252,7 @@ Regras obrigatórias do post:
 - Português brasileiro
 - 180 a 300 palavras
 - Máximo 3 emojis (somente no meio ou final, nunca na abertura)
-- 4 a 6 hashtags relevantes
+- Sempre ter 4 a 6 hashtags relevantes no final do texto
 - Texto contínuo com quebras de linha naturais
 - SEM markdown, SEM listas em bullet format, SEM negrito
 
